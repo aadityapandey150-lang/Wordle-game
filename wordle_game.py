@@ -34,10 +34,20 @@ current_row = 0
 current_col = 0
 game_over = False
 
+wins = 0
+losses = 0
+
 secret_word = random.choice(list(valid_words))
 
 # Store keyboard buttons
 keyboard_buttons = {}
+
+# Colors
+COLOR_BG = "#121213"
+COLOR_GREEN = "#538D4E"
+COLOR_YELLOW = "#B59F3B"
+COLOR_GRAY = "#3A3A3C"
+COLOR_KEY = "#818384"
 
 
 # ============================================================
@@ -47,9 +57,8 @@ keyboard_buttons = {}
 root = tk.Tk()
 
 root.title("Python Wordle")
-root.geometry("500x800")
 root.resizable(False, False)
-root.configure(bg="#121213")
+root.configure(bg=COLOR_BG)
 
 
 # ============================================================
@@ -61,10 +70,10 @@ title = tk.Label(
     text="WORDLE",
     font=("Arial", 32, "bold"),
     fg="white",
-    bg="#121213"
+    bg=COLOR_BG
 )
 
-title.pack(pady=20)
+title.pack(pady=(15, 5))
 
 
 # ============================================================
@@ -76,10 +85,32 @@ message = tk.Label(
     text="",
     font=("Arial", 14, "bold"),
     fg="white",
-    bg="#121213"
+    bg=COLOR_BG
 )
 
-message.pack(pady=5)
+message.pack(pady=2)
+
+
+# ============================================================
+# SCORE (WINS / LOSSES)
+# ============================================================
+
+score_label = tk.Label(
+    root,
+    text="Wins: 0   Losses: 0",
+    font=("Arial", 11),
+    fg="#B0B0B0",
+    bg=COLOR_BG
+)
+
+score_label.pack()
+
+
+def update_score():
+
+    score_label.config(
+        text=f"Wins: {wins}   Losses: {losses}"
+    )
 
 
 # ============================================================
@@ -88,7 +119,7 @@ message.pack(pady=5)
 
 board = tk.Frame(
     root,
-    bg="#121213"
+    bg=COLOR_BG
 )
 
 board.pack(pady=10)
@@ -108,7 +139,7 @@ for row in range(6):
             height=1,
             font=("Arial", 24, "bold"),
             fg="white",
-            bg="#121213",
+            bg=COLOR_BG,
             relief="solid",
             borderwidth=2
         )
@@ -184,21 +215,21 @@ def check_word(guess):
         if result[i] == "green":
 
             tiles[current_row][i].config(
-                bg="#538D4E",
+                bg=COLOR_GREEN,
                 fg="white"
             )
 
         elif result[i] == "yellow":
 
             tiles[current_row][i].config(
-                bg="#B59F3B",
+                bg=COLOR_YELLOW,
                 fg="white"
             )
 
         else:
 
             tiles[current_row][i].config(
-                bg="#3A3A3C",
+                bg=COLOR_GRAY,
                 fg="white"
             )
 
@@ -217,13 +248,21 @@ def update_keyboard(guess, result):
 
     Green has highest priority.
     Yellow has second priority.
-    Gray has lowest priority.
+    Gray has third priority.
+    Unused (not guessed yet) has lowest priority.
     """
 
     priority = {
+        "unused": 0,
         "gray": 1,
         "yellow": 2,
         "green": 3
+    }
+
+    colors = {
+        "green": COLOR_GREEN,
+        "yellow": COLOR_YELLOW,
+        "gray": COLOR_GRAY
     }
 
     for letter, color in zip(guess, result):
@@ -233,16 +272,13 @@ def update_keyboard(guess, result):
         if button is None:
             continue
 
-        current_color = getattr(button, "wordle_state", "gray")
+        current_color = getattr(button, "wordle_state", "unused")
 
         if priority[color] > priority[current_color]:
 
             button.config(
-                bg={
-                    "green": "#538D4E",
-                    "yellow": "#B59F3B",
-                    "gray": "#3A3A3C"
-                }[color]
+                bg=colors[color],
+                activebackground=colors[color]
             )
 
             button.wordle_state = color
@@ -257,6 +293,10 @@ def submit_guess():
     global current_row
     global current_col
     global game_over
+    global wins
+    global losses
+
+    root.focus_set()
 
     if game_over:
         return
@@ -321,6 +361,9 @@ def submit_guess():
 
         game_over = True
 
+        wins += 1
+        update_score()
+
         return
 
 
@@ -344,19 +387,48 @@ def submit_guess():
 
         game_over = True
 
+        losses += 1
+        update_score()
+
 
 # ============================================================
-# DELETE LETTER
+# ADD / DELETE LETTER
 # ============================================================
 
-def delete_letter():
+def add_letter(letter):
 
     global current_col
 
     if game_over:
         return
 
+    if current_col < 5:
+
+        message.config(
+            text=""
+        )
+
+        tiles[current_row][current_col].config(
+            text=letter
+        )
+
+        current_col += 1
+
+
+def delete_letter():
+
+    global current_col
+
+    root.focus_set()
+
+    if game_over:
+        return
+
     if current_col > 0:
+
+        message.config(
+            text=""
+        )
 
         current_col -= 1
 
@@ -371,11 +443,6 @@ def delete_letter():
 
 def key_pressed(event):
 
-    global current_col
-
-    if game_over:
-        return
-
     key = event.keysym.upper()
 
 
@@ -385,13 +452,7 @@ def key_pressed(event):
 
     if len(key) == 1 and key.isalpha():
 
-        if current_col < 5:
-
-            tiles[current_row][current_col].config(
-                text=key
-            )
-
-            current_col += 1
+        add_letter(key)
 
 
     # --------------------------------------------------------
@@ -407,7 +468,7 @@ def key_pressed(event):
     # ENTER
     # --------------------------------------------------------
 
-    elif key == "RETURN":
+    elif key in ("RETURN", "KP_ENTER"):
 
         submit_guess()
 
@@ -418,10 +479,10 @@ def key_pressed(event):
 
 keyboard = tk.Frame(
     root,
-    bg="#121213"
+    bg=COLOR_BG
 )
 
-keyboard.pack(pady=25)
+keyboard.pack(pady=15)
 
 
 keyboard_rows = [
@@ -433,18 +494,11 @@ keyboard_rows = [
 
 def keyboard_click(letter):
 
-    global current_col
+    # Give focus back to the window so the space bar
+    # does not press the same button again
+    root.focus_set()
 
-    if game_over:
-        return
-
-    if current_col < 5:
-
-        tiles[current_row][current_col].config(
-            text=letter
-        )
-
-        current_col += 1
+    add_letter(letter)
 
 
 # ------------------------------------------------------------
@@ -455,7 +509,7 @@ for row_letters in keyboard_rows:
 
     row_frame = tk.Frame(
         keyboard,
-        bg="#121213"
+        bg=COLOR_BG
     )
 
     row_frame.pack()
@@ -468,11 +522,12 @@ for row_letters in keyboard_rows:
             width=4,
             height=2,
             font=("Arial", 11, "bold"),
-            bg="#818384",
+            bg=COLOR_KEY,
             fg="white",
-            activebackground="#818384",
+            activebackground=COLOR_KEY,
             activeforeground="white",
             relief="flat",
+            takefocus=0,
             command=lambda l=letter: keyboard_click(l)
         )
 
@@ -482,7 +537,7 @@ for row_letters in keyboard_rows:
             pady=2
         )
 
-        button.wordle_state = "gray"
+        button.wordle_state = "unused"
 
         keyboard_buttons[letter] = button
 
@@ -493,7 +548,7 @@ for row_letters in keyboard_rows:
 
 control_frame = tk.Frame(
     keyboard,
-    bg="#121213"
+    bg=COLOR_BG
 )
 
 control_frame.pack(pady=5)
@@ -505,9 +560,12 @@ enter_button = tk.Button(
     width=8,
     height=2,
     font=("Arial", 10, "bold"),
-    bg="#818384",
+    bg=COLOR_KEY,
     fg="white",
+    activebackground=COLOR_KEY,
+    activeforeground="white",
     relief="flat",
+    takefocus=0,
     command=submit_guess
 )
 
@@ -523,9 +581,12 @@ delete_button = tk.Button(
     width=5,
     height=2,
     font=("Arial", 14, "bold"),
-    bg="#818384",
+    bg=COLOR_KEY,
     fg="white",
+    activebackground=COLOR_KEY,
+    activeforeground="white",
     relief="flat",
+    takefocus=0,
     command=delete_letter
 )
 
@@ -545,6 +606,8 @@ def new_game():
     global current_col
     global game_over
     global secret_word
+
+    root.focus_set()
 
     current_row = 0
     current_col = 0
@@ -567,7 +630,7 @@ def new_game():
 
             tiles[row][col].config(
                 text="",
-                bg="#121213",
+                bg=COLOR_BG,
                 fg="white"
             )
 
@@ -579,10 +642,11 @@ def new_game():
     for button in keyboard_buttons.values():
 
         button.config(
-            bg="#818384"
+            bg=COLOR_KEY,
+            activebackground=COLOR_KEY
         )
 
-        button.wordle_state = "gray"
+        button.wordle_state = "unused"
 
 
 # ============================================================
@@ -595,16 +659,17 @@ new_game_button = tk.Button(
     width=12,
     height=2,
     font=("Arial", 11, "bold"),
-    bg="#538D4E",
+    bg=COLOR_GREEN,
     fg="white",
-    activebackground="#538D4E",
+    activebackground=COLOR_GREEN,
     activeforeground="white",
     relief="flat",
+    takefocus=0,
     command=new_game
 )
 
 new_game_button.pack(
-    pady=10
+    pady=(5, 15)
 )
 
 
@@ -616,6 +681,8 @@ root.bind(
     "<Key>",
     key_pressed
 )
+
+root.focus_set()
 
 
 # ============================================================
